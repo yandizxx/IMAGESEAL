@@ -17,12 +17,12 @@ from imageseal.gates_l1 import GateResult
 from imageseal.io import LoadedImage, PathSecurityError, check_no_symlink_in_path, validate_safe_path
 from imageseal.policy import ONNXEmbeddingConfig
 
-ort: Any = None
 try:
     import onnxruntime as ort
 
     ORT_AVAILABLE = True
 except ImportError:
+    ort = None
     ORT_AVAILABLE = False
 
 _MAX_REF_CACHE_ENTRIES = 256

@@ -214,13 +214,13 @@ def _normalize_high_bit_depth(img: Image.Image) -> tuple[Image.Image, int]:
         arrf = np.asarray(img, dtype=np.float32)
         nan_count = int(np.count_nonzero(~np.isfinite(arrf)))
         arrf = np.nan_to_num(arrf, nan=0.0, posinf=1.0, neginf=0.0)
-        hi = float(arrf.max()) if arrf.size else 1.0
-        lo = float(arrf.min()) if arrf.size else 0.0
-        if hi <= 1.0 + 1e-6 and lo >= -1e-6:
+        hi_f = float(arrf.max()) if arrf.size else 1.0
+        lo_f = float(arrf.min()) if arrf.size else 0.0
+        if hi_f <= 1.0 + 1e-6 and lo_f >= -1e-6:
             u8 = np.clip(np.round(arrf * 255.0), 0, 255).astype(np.uint8)
-        elif hi > 255.0 or (hi > 1.0 and hi <= 16.0):
-            span = max(hi - min(lo, 0.0), 1e-6)
-            u8 = np.clip(np.round((arrf - min(lo, 0.0)) * 255.0 / span), 0, 255).astype(np.uint8)
+        elif hi_f > 255.0 or (hi_f > 1.0 and hi_f <= 16.0):
+            span = max(hi_f - min(lo_f, 0.0), 1e-6)
+            u8 = np.clip(np.round((arrf - min(lo_f, 0.0)) * 255.0 / span), 0, 255).astype(np.uint8)
         else:
             u8 = np.clip(np.round(arrf), 0, 255).astype(np.uint8)
         return Image.fromarray(u8, mode="L"), nan_count
@@ -308,7 +308,7 @@ def load_image_srgb(
                     )
                 fmt = (raw_img.format or ext.lstrip(".") or "UNKNOWN").upper()
                 icc_bytes = raw_img.info.get("icc_profile")
-                transposed = ImageOps.exif_transpose(raw_img)
+                transposed = ImageOps.exif_transpose(raw_img) or raw_img
                 rgb_img, icc_converted, icc_status, alpha_arr, nan_count = _convert_to_srgb_rgb(
                     transposed, icc_bytes
                 )
@@ -352,7 +352,7 @@ def load_alpha_mask(
                     raise ImageDecodeError(
                         f"Mask {p.name} pixel count {w0 * h0} exceeds safety limit {max_pixels}."
                     )
-                raw_mask = ImageOps.exif_transpose(raw_mask)
+                raw_mask = ImageOps.exif_transpose(raw_mask) or raw_mask
                 if raw_mask.mode == "P" and "transparency" in raw_mask.info:
                     raw_mask = raw_mask.convert("RGBA")
                 elif raw_mask.mode == "PA":

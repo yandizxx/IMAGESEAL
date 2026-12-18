@@ -6,7 +6,7 @@ import logging
 import sys
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal, Mapping, Protocol, runtime_checkable
+from typing import Any, Callable, Literal, Mapping, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
@@ -61,9 +61,12 @@ class EvalContext:
 class GatePlugin(Protocol):
     """Protocol for built-in gates and external VLM / specialist-model QA judges."""
 
-    name: str
-    tier: Literal["L1", "L2", "L3"]
-    hard_gate: bool
+    @property
+    def name(self) -> str: ...
+    @property
+    def tier(self) -> Literal["L1", "L2", "L3"]: ...
+    @property
+    def hard_gate(self) -> bool: ...
 
     def evaluate(self, ctx: EvalContext) -> GateResult | None: ...
 

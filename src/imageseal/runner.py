@@ -29,12 +29,12 @@ from imageseal.io import (
     LoadedImage,
     PathSecurityError,
     SizeMismatchError,
-    check_no_symlink_in_path as _check_no_symlink_in_path,
     load_alpha_mask,
     load_image_srgb,
     validate_safe_path,
 )
 from imageseal.io import atomic_write_text as _atomic_write_text
+from imageseal.io import check_no_symlink_in_path as _check_no_symlink_in_path
 from imageseal.plugins import EvalContext, GateRegistry, _eval_vlm_judge, build_default_registry
 from imageseal.policy import PolicyConfig, PolicyError
 
@@ -564,7 +564,9 @@ def evaluate_batch(
             ref_sigs_arg = bc_gate.extract_signature(single_ref)
         elif isinstance(references, Sequence):
             ref_sigs_arg = [
-                bc_gate.extract_signature(references[i]) if i < len(references) and references[i] is not None else None
+                bc_gate.extract_signature(ref_item)
+                if i < len(references) and (ref_item := references[i]) is not None
+                else None
                 for i in range(n)
             ]
         else:

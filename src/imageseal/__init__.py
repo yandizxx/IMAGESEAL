@@ -19,7 +19,14 @@ from imageseal.io import (
     load_image_srgb,
     validate_safe_path,
 )
-from imageseal.plugins import EvalContext, FunctionGatePlugin, GatePlugin, GateRegistry, build_default_registry, register_vlm_judge
+from imageseal.plugins import (
+    EvalContext,
+    FunctionGatePlugin,
+    GatePlugin,
+    GateRegistry,
+    build_default_registry,
+    register_vlm_judge,
+)
 from imageseal.policy import (
     BatchConsistencyGateConfig,
     BlockinessGateConfig,

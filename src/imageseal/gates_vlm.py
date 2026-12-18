@@ -87,7 +87,7 @@ def validate_vlm_resolved_host(url: str) -> str | None:
         if not infos:
             raise ValueError(f"VLM host '{host}' resolved to no addresses")
         for _family, _socktype, _proto, _canonname, sockaddr in infos:
-            raw_ip = sockaddr[0].split("%", 1)[0]
+            raw_ip = str(sockaddr[0]).split("%", 1)[0]
             if not ipaddress.ip_address(raw_ip).is_loopback:
                 raise ValueError(
                     f"Plain http:// VLM host '{host}' resolved to non-loopback IP '{raw_ip}' (SSRF guard)"
@@ -99,7 +99,7 @@ def validate_vlm_resolved_host(url: str) -> str | None:
         raise ValueError(f"VLM host '{host}' resolved to no addresses")
     pinned_ip: str | None = None
     for _family, _socktype, _proto, _canonname, sockaddr in infos:
-        raw_ip = sockaddr[0].split("%", 1)[0]
+        raw_ip = str(sockaddr[0]).split("%", 1)[0]
         ip_obj = ipaddress.ip_address(raw_ip)
         if is_blocked_ssrf_ip(ip_obj):
             raise ValueError(
@@ -198,7 +198,7 @@ _ANTI_INJECTION_DIRECTIVE = (
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Disable automatic HTTP 3xx redirects to prevent SSRF and credential replay."""
 
-    def redirect_request(  # type: ignore[override]
+    def redirect_request(
         self,
         req: urllib.request.Request,
         fp: Any,
@@ -276,11 +276,12 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             context=context or ssl.create_default_context(),
         )
         self._sni_hostname = server_hostname
+        self._pinned_ctx = context or ssl.create_default_context()
 
     def connect(self) -> None:
-        raw_sock = socket.create_connection((self.host, self.port), self.timeout, self.source_address)
+        raw_sock = socket.create_connection((self.host, self.port), self.timeout)
         try:
-            self.sock = self._context.wrap_socket(raw_sock, server_hostname=self._sni_hostname)
+            self.sock = self._pinned_ctx.wrap_socket(raw_sock, server_hostname=self._sni_hostname)
         except Exception:
             raw_sock.close()
             raise

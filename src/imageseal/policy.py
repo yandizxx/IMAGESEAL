@@ -464,7 +464,7 @@ def _parse_rgb_triplet(val: Any, label: str, *, positive: bool = False) -> tuple
     vals = tuple(_as_float(v, label) for v in val)
     if len(vals) != 3 or (positive and any(v <= 0 for v in vals)):
         raise PolicyError(f"{label} must have 3 finite floats" + (" > 0" if positive else ""))
-    return vals  # type: ignore[return-value]
+    return (vals[0], vals[1], vals[2])
 
 
 def _check_ratio_opt(val: Any, _label: str) -> str:

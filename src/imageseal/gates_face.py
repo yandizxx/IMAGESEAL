@@ -35,10 +35,8 @@ from PIL import Image
 
 from imageseal.gates_l1 import GateResult
 from imageseal.gates_l2 import ORT_AVAILABLE, _get_or_create_session, resolve_ort_providers
-from imageseal.io import (
-    LoadedImage,
-    check_no_symlink_in_path as _check_no_symlink_in_path,
-)
+from imageseal.io import LoadedImage
+from imageseal.io import check_no_symlink_in_path as _check_no_symlink_in_path
 from imageseal.policy import FaceIdentityGateConfig
 
 FaceDetectorFn = Callable[[LoadedImage], Sequence["FaceBox"]]
@@ -821,11 +819,11 @@ class FaceIdentityGate:
 
             assignment = _best_one_to_one_assignment(sim_matrix)
             for r_idx, name in enumerate(cast_names):
-                f_idx, sim_val = assignment[r_idx]
+                match_idx, sim_val = assignment[r_idx]
                 _, ref_detected = ref_pairs[r_idx]
                 cast_matches[name] = {
-                    "face_index": f_idx,
-                    "cosine": round(sim_val, 4) if f_idx is not None else None,
+                    "face_index": match_idx,
+                    "cosine": round(sim_val, 4) if match_idx is not None else None,
                     "ref_face_detected": ref_detected,
                 }
                 if f_idx is None or sim_val < self.cfg.cast_reject_cosine:

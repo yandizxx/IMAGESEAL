@@ -14,12 +14,12 @@ from imageseal.io import LoadedImage, check_no_symlink_in_path, validate_safe_pa
 from imageseal.policy import PolicyConfig, PolicyError, list_presets, load_policy_text, load_preset
 from imageseal.runner import SCHEMA_VERSION, evaluate_batch
 
-torch: Any = None
 try:
     import torch
 
     _TORCH_AVAILABLE = True
 except ImportError:
+    torch = None
     _TORCH_AVAILABLE = False
 
 

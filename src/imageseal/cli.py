@@ -15,9 +15,9 @@ from imageseal import __version__
 from imageseal.gates_vlm import validate_vlm_base_url
 from imageseal.io import (
     ImageDecodeError,
-    check_no_symlink_in_path as _check_no_symlink_in_path,
     validate_safe_path,
 )
+from imageseal.io import check_no_symlink_in_path as _check_no_symlink_in_path
 from imageseal.policy import (
     PolicyConfig,
     PolicyError,
@@ -323,14 +323,12 @@ def main(argv: list[str] | None = None) -> int:
                         "Use a policy with face_identity enabled (e.g. multi_person_story_qa) or enable it in YAML."
                     )
                 fi_cfg = policy.face_identity
-                for flag, attr, raw_val in (
-                    ("--face-det-model", "detector_model_path", args.face_det_model),
-                    ("--face-rec-model", "recognizer_model_path", args.face_rec_model),
-                ):
-                    if raw_val is None:
-                        continue
-                    mp = _validate_cli_file(raw_val, f"Face ONNX model file ({flag})")
-                    fi_cfg = replace(fi_cfg, **{attr: str(mp)})
+                if args.face_det_model is not None:
+                    mp = _validate_cli_file(args.face_det_model, "Face ONNX model file (--face-det-model)")
+                    fi_cfg = replace(fi_cfg, detector_model_path=str(mp))
+                if args.face_rec_model is not None:
+                    mp = _validate_cli_file(args.face_rec_model, "Face ONNX model file (--face-rec-model)")
+                    fi_cfg = replace(fi_cfg, recognizer_model_path=str(mp))
                 policy = replace(policy, face_identity=fi_cfg)
 
             cast_map: dict[str, Path] | None = None
