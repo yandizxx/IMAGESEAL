@@ -1,0 +1,6 @@
+image,human_label,reason,notes
+example_0001.png,pass,,clean portrait ready for VLM or delivery
+example_0002.png,reject,blur,severe motion blur across subject
+example_0003.png,reject,clipping,blown-out white background highlights
+example_0004.png,reject,extra_fingers,semantic defect expected to pass L1 and be caught by downstream VLM
+example_0005.png,reject,garbled_text,semantic defect expected to pass L1 and be caught by downstream VLM

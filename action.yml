@@ -1,0 +1,121 @@
+name: "Imageseal Image CI Gate"
+description: "Run deterministic zero-GPU pre-filtering (and optional L3 VLM auditing) on generated image batches."
+
+inputs:
+  input_dir:
+    description: "Directory (or single image) to audit"
+    required: true
+  policy:
+    description: "Built-in preset name or path to custom policy YAML"
+    required: false
+    default: "t2i_batch_hygiene"
+  out_dir:
+    description: "Directory for pass/review/reject outputs and JSON reports"
+    required: false
+    default: "imageseal_out"
+  workers:
+    description: "Concurrent worker threads"
+    required: false
+    default: "4"
+  extras:
+    description: "Optional install extras: core, ocr, onnx, or all"
+    required: false
+    default: "core"
+  vlm_provider:
+    description: "Optional L3 VLM provider: gemini or openai_compat"
+    required: false
+    default: ""
+  vlm_model:
+    description: "Optional L3 VLM model name override"
+    required: false
+    default: ""
+  vlm_check_mode:
+    description: "Optional L3 VLM check mode override"
+    required: false
+    default: ""
+  vlm_physics_profile:
+    description: "Optional L3 VLM physics profile (photorealistic, product, stylized)"
+    required: false
+    default: ""
+  fail_on_review:
+    description: "Exit 2 when any image is routed to REVIEW (true/false)"
+    required: false
+    default: "false"
+  upload_report:
+    description: "Upload qa_report.json and reroll_manifest.jsonl as workflow artifacts (true/false)"
+    required: false
+    default: "true"
+  artifact_name:
+    description: "Optional artifact name (defaults to imageseal-qa-report-<job>-<attempt> to prevent matrix 409 collisions)"
+    required: false
+    default: ""
+
+outputs:
+  report_path:
+    description: "Path to generated qa_report.json"
+    value: "${{ inputs.out_dir }}/qa_report.json"
+  manifest_path:
+    description: "Path to generated reroll_manifest.jsonl"
+    value: "${{ inputs.out_dir }}/reroll_manifest.jsonl"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install Imageseal
+      shell: bash
+      env:
+        IMAGESEAL_ACTION_PATH: ${{ github.action_path }}
+        IMAGESEAL_EXTRAS: ${{ inputs.extras }}
+      run: |
+        set -euo pipefail
+        python3 -m pip install --upgrade pip
+        case "${IMAGESEAL_EXTRAS}" in
+          core|"")
+            python3 -m pip install "${IMAGESEAL_ACTION_PATH}"
+            ;;
+          ocr|onnx|all)
+            python3 -m pip install "${IMAGESEAL_ACTION_PATH}[${IMAGESEAL_EXTRAS}]"
+            ;;
+          *)
+            echo "Invalid extras '${IMAGESEAL_EXTRAS}'" >&2
+            exit 1
+            ;;
+        esac
+
+    - name: Run Imageseal Audit
+      id: audit
+      shell: bash
+      env:
+        INPUT_DIR: ${{ inputs.input_dir }}
+        POLICY: ${{ inputs.policy }}
+        OUT_DIR: ${{ inputs.out_dir }}
+        WORKERS: ${{ inputs.workers }}
+        VLM_PROVIDER: ${{ inputs.vlm_provider }}
+        VLM_MODEL: ${{ inputs.vlm_model }}
+        VLM_CHECK_MODE: ${{ inputs.vlm_check_mode }}
+        VLM_PHYSICS_PROFILE: ${{ inputs.vlm_physics_profile }}
+        FAIL_ON_REVIEW: ${{ inputs.fail_on_review }}
+      run: |
+        set -euo pipefail
+        args=(audit --input "${INPUT_DIR}" --policy "${POLICY}" --out "${OUT_DIR}" --workers "${WORKERS}")
+        if [[ -n "${VLM_PROVIDER}" ]]; then args+=(--vlm-provider "${VLM_PROVIDER}"); fi
+        if [[ -n "${VLM_MODEL}" ]]; then args+=(--vlm-model "${VLM_MODEL}"); fi
+        if [[ -n "${VLM_CHECK_MODE}" ]]; then args+=(--vlm-check-mode "${VLM_CHECK_MODE}"); fi
+        if [[ -n "${VLM_PHYSICS_PROFILE}" ]]; then args+=(--vlm-physics-profile "${VLM_PHYSICS_PROFILE}"); fi
+        if [[ "${FAIL_ON_REVIEW}" == "true" ]]; then args+=(--fail-on-review); fi
+        imageseal "${args[@]}"
+
+    - name: Upload QA Reports
+      if: always() && inputs.upload_report == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact_name || format('imageseal-qa-report-{0}-{1}-{2}', github.job, strategy.job-index, github.run_attempt) }}
+        if-no-files-found: ignore
+        path: |
+          ${{ inputs.out_dir }}/qa_report.json
+          ${{ inputs.out_dir }}/reroll_manifest.jsonl

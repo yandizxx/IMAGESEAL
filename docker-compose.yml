@@ -1,0 +1,27 @@
+services:
+  imageseal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        EXTRAS: ${IMAGESEAL_EXTRAS:-core}
+    image: imageseal:1.7.2
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ${IMAGESEAL_INPUT_DIR:-./in}:/data/in:ro
+      - ${IMAGESEAL_OUTPUT_DIR:-./out}:/data/out
+    command:
+      - audit
+      - --input
+      - /data/in
+      - --policy
+      - ${IMAGESEAL_POLICY:-t2i_batch_hygiene}
+      - --out
+      - /data/out
+      - --workers
+      - ${IMAGESEAL_WORKERS:-4}

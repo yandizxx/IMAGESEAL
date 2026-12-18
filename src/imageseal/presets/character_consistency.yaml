@@ -1,0 +1,54 @@
+name: character_consistency
+version: "2.0"
+description: "Reference-guided character/SKU consistency gate: L1 physical hygiene plus required L2 ONNX image encoder (defaults to CLIP mean/std; supply your own local .onnx via --model-path)."
+mask_semantics: foreground_lock
+gates:
+  resolution:
+    enabled: true
+    min_width: 512
+    min_height: 512
+    aspect_ratio: null
+    aspect_tolerance: 0.05
+  blur:
+    enabled: true
+    min_laplacian_var: 15.0
+    scope: full
+    normalize_size: 512
+    denoise_before_laplacian: true
+  clipping:
+    enabled: true
+    max_highlight_pct: 8.0
+    max_shadow_pct: 15.0
+    highlight_threshold: 252
+    shadow_threshold: 3
+    scope: full
+  mask_lock:
+    enabled: false
+    max_outside_diff_pct: 0.0
+    pixel_tolerance: 1
+    interior_erode_px: 0
+  edge_fringe:
+    enabled: false
+    ring_width: 2
+    max_fringe_pct: 12.0
+    luma_spike_threshold: 35.0
+    min_fringe_luma: 180.0
+  windowed_ssim:
+    enabled: false
+    window_size: 64
+    min_mean_ssim: 0.80
+    min_window_ssim: 0.65
+  onnx_embedding:
+    enabled: true
+    required: true
+    model_path: ""
+    input_size: 224
+    input_layout: auto
+    color_order: rgb
+    scale_0_1: true
+    resize_mode: center_crop
+    pooling: cls
+    output_index: 0
+    min_cosine: 0.72
+    mean: [0.48145466, 0.4578275, 0.40821073]
+    std: [0.26862954, 0.26130258, 0.27577711]

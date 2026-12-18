@@ -1,0 +1,92 @@
+name: Imageseal CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install lint and typecheck dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run ruff & mypy
+        run: |
+          ruff check src tests eval examples
+          mypy src/imageseal
+
+  test-core-minimal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install core package only (no optional HEIF/ONNX extras)
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+      - name: Run unit tests and eval smoke check in minimal core environment
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
+          PYTHONDONTWRITEBYTECODE=1 python eval/eval_prefilter.py --smoke-demo --out /tmp/ci_eval_smoke
+          python -c "import json, pathlib; d = json.loads(pathlib.Path('/tmp/ci_eval_smoke/prefilter_eval_report.json').read_text()); assert d['metrics']['false_reject_rate'] == 0.0 and d['metrics']['imageseal_reject'] == 3, d"
+
+  test-and-wheel-smoke:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+        exclude:
+          - os: macos-latest
+            python-version: "3.10"
+          - os: macos-latest
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install build and full test dependencies
+        run: |
+          python -m pip install --upgrade pip build
+          pip install -e ".[all]"
+      - name: Run unit and integration test suite
+        run: PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
+      - name: Build wheel + sdist and run isolated install smoke test
+        run: |
+          python -m build
+          python -m venv /tmp/smoke_venv
+          /tmp/smoke_venv/bin/pip install dist/*.whl
+          /tmp/smoke_venv/bin/imageseal --version
+          /tmp/smoke_venv/bin/imageseal list-presets | grep -q "t2i_batch_hygiene"
+          /tmp/smoke_venv/bin/imageseal list-presets | grep -q "ecommerce_bg_swap"
+          /tmp/smoke_venv/bin/imageseal list-presets | grep -q "multi_person_story_qa"
+          /tmp/smoke_venv/bin/imageseal list-presets | grep -q "story_text_logic_vlm"
+          /tmp/smoke_venv/bin/imageseal list-presets | grep -q "story_physics_vlm"
+          /tmp/smoke_venv/bin/imageseal show-preset t2i_batch_hygiene | grep -q "near_duplicate"
+          /tmp/smoke_venv/bin/imageseal show-preset multi_person_story_qa | grep -q "face_identity"
+          /tmp/smoke_venv/bin/imageseal show-preset story_text_logic_vlm | grep -q "vlm_judge"
+          /tmp/smoke_venv/bin/imageseal show-preset story_physics_vlm | grep -q "physical_logic"
+          /tmp/smoke_venv/bin/python examples/run_demo.py --out /tmp/smoke_demo > /tmp/smoke_demo_out.json
+          /tmp/smoke_venv/bin/python -c "import json, pathlib; d = json.loads(pathlib.Path('/tmp/smoke_demo_out.json').read_text()); assert d['passed'] == 1 and d['rejected'] == 2, d; assert pathlib.Path('/tmp/smoke_demo/qa_report.json').is_file()"
+          set +e
+          /tmp/smoke_venv/bin/imageseal audit --input /tmp/smoke_demo/pass --policy t2i_batch_hygiene --out /tmp/smoke_audit_pass
+          RC_PASS=$?
+          /tmp/smoke_venv/bin/imageseal audit --input /tmp/smoke_demo/reject --policy t2i_batch_hygiene --out /tmp/smoke_audit_rej
+          RC_REJ=$?
+          set -e
+          test "$RC_PASS" -eq 0
+          test "$RC_REJ" -eq 2

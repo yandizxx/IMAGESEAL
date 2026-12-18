@@ -1,0 +1,52 @@
+name: ecommerce_bg_swap
+version: "2.0"
+description: "Mask-guided e-commerce background-swap QA gate: locks SKU interior (Alpha > 127 foreground_lock with 2px feather tolerance), scopes blur/clipping to locked SKU, checks windowed SSIM, and detects cutout white-fringe halos (requires upstream alpha mask)."
+mask_semantics: foreground_lock
+gates:
+  resolution:
+    enabled: true
+    min_width: 512
+    min_height: 512
+    aspect_ratio: null
+    aspect_tolerance: 0.05
+  blur:
+    enabled: true
+    min_laplacian_var: 15.0
+    scope: locked_only
+    normalize_size: 512
+    denoise_before_laplacian: true
+  clipping:
+    enabled: true
+    max_highlight_pct: 6.0
+    max_shadow_pct: 12.0
+    highlight_threshold: 252
+    shadow_threshold: 3
+    scope: locked_only
+  mask_lock:
+    enabled: true
+    max_outside_diff_pct: 0.0
+    pixel_tolerance: 2
+    interior_erode_px: 2
+  edge_fringe:
+    enabled: true
+    ring_width: 2
+    max_fringe_pct: 12.0
+    luma_spike_threshold: 35.0
+    min_fringe_luma: 180.0
+  windowed_ssim:
+    enabled: true
+    window_size: 64
+    min_mean_ssim: 0.90
+    min_window_ssim: 0.80
+  onnx_embedding:
+    enabled: false
+    required: false
+    model_path: ""
+    input_size: 224
+    input_layout: auto
+    color_order: rgb
+    scale_0_1: true
+    resize_mode: center_crop
+    pooling: cls
+    output_index: 0
+    min_cosine: 0.80

@@ -1,0 +1,74 @@
+name: story_physics_vlm
+version: "2.0"
+description: "Two-stage pre-filter + L3 VLM atomic physics logic preset: runs zero-GPU L1 hygiene first, skips VLM on already-rejected frames (zero token waste), and audits surviving images across gravity/contact, anatomy/function, lighting/shadows, and perspective/reflections with conservative REVIEW capping for subtle lighting/perspective cues."
+mask_semantics: foreground_lock
+gates:
+  resolution:
+    enabled: true
+    min_width: 512
+    min_height: 512
+    aspect_ratio: null
+    aspect_tolerance: 0.05
+  blur:
+    enabled: true
+    min_laplacian_var: 15.0
+    scope: full
+    normalize_size: 512
+    denoise_before_laplacian: true
+  clipping:
+    enabled: true
+    max_highlight_pct: 12.0
+    max_shadow_pct: 18.0
+    highlight_threshold: 252
+    shadow_threshold: 3
+    scope: full
+  flat_frame:
+    enabled: true
+    min_luma_std: 12.0
+    min_dynamic_range: 40.0
+  noise:
+    enabled: true
+    max_noise_sigma: 6.5
+    patch_percentile: 50.0
+    include_chroma: true
+  border_collage:
+    enabled: true
+    max_border_pct: 4.0
+    border_std_threshold: 4.0
+    min_inner_step: 12.0
+    check_collage_grid: true
+    seam_jump_threshold: 28.0
+  near_duplicate:
+    enabled: true
+    max_hamming_distance: 5
+    whitelist_patterns:
+      - "*orig*"
+      - "*_raw*"
+      - "*_canonical*"
+  mask_lock:
+    enabled: false
+  edge_fringe:
+    enabled: false
+  windowed_ssim:
+    enabled: false
+  blockiness:
+    enabled: false
+  spectral_grid:
+    enabled: false
+  onnx_embedding:
+    enabled: false
+  vlm_judge:
+    enabled: true
+    required: false
+    provider: none
+    model: ""
+    base_url: ""
+    api_key_env: ""
+    timeout_s: 20.0
+    max_image_px: 1024
+    skip_if_l1_rejected: true
+    check_mode: physical_logic
+    strict_physics_reject: false
+    min_reject_confidence: 0.75
+    physics_profile: photorealistic
+    system_prompt: ""
